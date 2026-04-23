@@ -8,9 +8,13 @@ import TodoList from "./src/components/TodoList";
 import { loadTasks, saveTasks } from "./src/storage/storage";
 import { syncTasks } from "./src/services/syncService";
 
+import { SafeAreaView, StyleSheet } from "react-native";
+import EstadoIndicador from "./src/components/EstadoIndicador";
+
 export default function App() {
   const [tasks, setTasks] = useState([]);
   const [isConnected, setIsConnected] = useState(true);
+  const [status, setStatus] = useState("offline");
 
   useEffect(() => {
     loadLocal();
@@ -21,14 +25,37 @@ export default function App() {
       setIsConnected(state.isConnected);
     });
     return () => unsubscribe();
+  }, []); 
+
+   useEffect(() => {
+    // Simulación de cambios de estado
+    const timer1 = setTimeout(() => setStatus("syncing"), 2000);
+    const timer2 = setTimeout(() => setStatus("synced"), 5000);
+
+    return () => {
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+    };
   }, []);
+
+
 
   useEffect(() => {
     if (isConnected) {
-      syncTasks(tasks, updateTasks);
-    }
+      setStatus("syncing"); // empieza sincronización
+      syncTasks(tasks, updateTasks)
+      .then(() => {
+        setStatus("synced"); // éxito → ya no se queda en "syncing"
+      })
+      .catch(() => {
+        setStatus("offline"); // si falla, vuelve a offline
+      });
+  } else {
+    setStatus("offline");
+  }
   }, [isConnected]);
 
+  
   const loadLocal = async () => {
     const data = await loadTasks();
     setTasks(data);
@@ -48,14 +75,32 @@ export default function App() {
 
     const updated = [...tasks, newTask];
     updateTasks(updated);
+
+     if (isConnected) {
+    setStatus("syncing");
+    syncTasks(updated, updateTasks)
+      .then(() => {
+        setStatus("synced"); //  cambia al terminar
+      })
+      .catch(() => {
+        setStatus("offline");
+      });
+    }
   };
 
-  return (
-    <View style={{ padding: 20 }}>
-      <Text>{isConnected ? "🟢 Online" : "🔴 Offline"}</Text>
+const styles = StyleSheet.create({
+    container: {
+      flex: 1,
+      padding: 20,
+    },
+  });
 
+  return (
+    <SafeAreaView style={styles.container}>
+      <Text>{isConnected ? "🟢 Online" : "🔴 Offline"}</Text>
+      <EstadoIndicador status={status} />
       <TodoInput onAdd={addTask} />
       <TodoList tasks={tasks} />
-    </View>
+    </SafeAreaView>
   );
 }

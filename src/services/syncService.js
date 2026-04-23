@@ -1,18 +1,20 @@
 import { sendTask } from "./api";
 
 export const syncTasks = async (tasks, updateTasks) => {
-  const updatedTasks = [...tasks];
-
-  for (let task of updatedTasks) {
-    if (!task.synced) {
-      try {
+  try {
+    const syncedTasks = [];
+    for (const task of tasks) {
+      if (!task.synced) {
         await sendTask(task);
-        task.synced = true;
-      } catch (error) {
-        console.log("Error sincronizando", error);
+        syncedTasks.push({ ...task, synced: true });
+      } else {
+        syncedTasks.push(task);
       }
     }
+    await updateTasks(syncedTasks);
+    return true; // éxito
+  } catch (error) {
+    console.log("Error sincronizando", error);
+    throw error; // para que el catch en App.js lo capture
   }
-
-  updateTasks(updatedTasks);
 };
